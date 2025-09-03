@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Neural Network AI Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.10.0"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0; padding: 0;
+      background: #f4f4f4;
+    }
+    header {
+      background-color: #333;
+      color: white;
+      padding: 1rem;
+      text-align: center;
+    }
+    main {
+      padding: 2rem;
+      max-width: 1000px;
+      margin: auto;
+    }
+    .controls {
+      margin-bottom: 1.5rem;
+    }
+    .controls label {
+      display: block;
+      margin-top: 1rem;
+    }
+    canvas {
+      max-width: 100%;
+      background: white;
+      border: 1px solid #ccc;
+    }
+    .log {
+      background: #222;
+      color: #0f0;
+      padding: 1rem;
+      font-family: monospace;
+      height: 150px;
+      overflow-y: scroll;
+      margin-top: 1rem;
+    }
+    button {
+      padding: 0.5rem 1rem;
+      margin-top: 1rem;
+      font-size: 1rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Neural Network AI Dashboard</h1>
+  </header>
+
+  <main>
+    <div class="controls">
+      <label>
+        Number of Training Points:
+        <input type="range" id="dataPoints" min="100" max="1000" value="300">
+        <span id="dataPointsVal">300</span>
+      </label>
+      <label>
+        Epochs:
+        <input type="range" id="epochs" min="1" max="100" value="20">
+        <span id="epochsVal">20</span>
+      </label>
+      <button onclick="trainModel()">Train Neural Network</button>
+    </div>
+
+    <canvas id="lossChart" width="800" height="300"></canvas>
+
+    <div class="log" id="log"></div>
+  </main>
+
+  <script>
+    const logEl = document.getElementById('log');
+    function log(message) {
+      logEl.innerHTML += message + '<br>';
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    document.getElementById('dataPoints').oninput = function() {
+      document.getElementById('dataPointsVal').innerText = this.value;
+    };
+    document.getElementById('epochs').oninput = function() {
+      document.getElementById('epochsVal').innerText = this.value;
+    };
+
+    async function trainModel() {
+      const dataPoints = parseInt(document.getElementById('dataPoints').value);
+      const epochs = parseInt(document.getElementById('epochs').value);
+      log(`Training with ${dataPoints} points for ${epochs} epochs...`);
+
+      // Generate dummy data: y = 2x + 1 + noise
+      const xs = tf.randomUniform([dataPoints], -1, 1);
+      const ys = xs.mul(2).add(1).add(tf.randomNormal([dataPoints], 0, 0.1));
+
+      const model = tf.sequential();
+      model.add(tf.layers.dense({ units: 10, activation: 'relu', inputShape: [1] }));
+      model.add(tf.layers.dense({ units: 1 }));
+
+      model.compile({
+        loss: 'meanSquaredError',
+        optimizer: 'sgd'
+      });
+
+      const losses = [];
+
+      await model.fit(xs, ys, {
+        epochs,
+        callbacks: {
+          onEpochEnd: (epoch, logs) => {
+            const loss = logs.loss.toFixed(4);
+            log(`Epoch ${epoch + 1}: Loss = ${loss}`);
+            losses.push(loss);
+            drawChart(losses);
+          }
+        }
+      });
+
+      log("✅ Training complete.");
+    }
+
+    function drawChart(losses) {
+      const canvas = document.getElementById('lossChart');
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      ctx.beginPath();
+      ctx.moveTo(0, canvas.height - losses[0] * 1000);
+      for (let i = 1; i < losses.length; i++) {
+        const x = (canvas.width / losses.length) * i;
+        const y = canvas.height - losses[i] * 1000;
+        ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = '#007bff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.font = "12px Arial";
+      ctx.fillStyle = "#333";
+      ctx.fillText("Loss over Epochs", 10, 20);
+    }
+  </script>
+</body>
+</html>
